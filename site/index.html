@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d1b19">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Agendamento - Barbearia</title>
+<style>
+:root{--bg:#f4f1ec;--card:#fff;--ink:#1d1b19;--muted:#6b6661;--accent:#8a5a2b;--danger:#b3261e;--ok:#2e7d32;--line:#e4ddd3}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+
+/* Cabeçalho */
+header{position:sticky;top:0;z-index:5;background:var(--ink);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
+header h1{font-size:1.05rem;margin:0;font-weight:600}
+header span{font-size:.8rem;opacity:.75;text-transform:capitalize}
+
+/* Telas (mobile: uma por vez; desktop: todas) */
+main{padding:12px;display:block;max-width:1100px;margin:0 auto}
+.view{display:none}
+.view.on{display:block}
+.view+.view{margin-top:14px}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+h2{font-size:1.05rem;margin:0 0 10px}
+label{display:block;font-size:.85rem;color:var(--muted);margin:14px 0 6px;font-weight:500}
+input,select,textarea{width:100%;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:16px;background:#fff;color:var(--ink)}
+textarea{min-height:72px;resize:vertical}
+button{font:inherit;min-height:44px;padding:10px 16px;border-radius:10px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer;touch-action:manipulation}
+button:active{transform:scale(.98)}
+button.ghost{background:#fff;color:var(--accent)}
+button.danger{background:#fff;color:var(--danger);border-color:var(--danger)}
+button.sm{min-height:38px;padding:6px 12px;font-size:.85rem}
+.btn-block{width:100%;margin-top:18px;min-height:54px;font-size:1rem;font-weight:600}
+.row{display:flex;gap:8px;align-items:center}
+
+/* Horários */
+.slots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.slot{min-height:46px;padding:0;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font-size:.95rem;font-variant-numeric:tabular-nums}
+.slot.sel{background:var(--accent);color:#fff;border-color:var(--accent)}
+.slot:disabled{background:#f1efec;color:#b5afa8;text-decoration:line-through;border-color:transparent}
+
+/* Cadastros */
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.form-linha{display:grid;grid-template-columns:1fr 1fr auto;gap:8px}
+
+/* Agenda */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 8px;text-align:center}
+.stat b{display:block;font-size:1.1rem;font-variant-numeric:tabular-nums}
+.stat span{font-size:.72rem;color:var(--muted)}
+.dia-cab{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.daynav{display:grid;grid-template-columns:52px 1fr 52px;gap:8px}
+.daynav input{text-align:center;min-height:48px}
+.daynav button{padding:0;font-size:1.3rem}
+.appt{border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px;background:#fff}
+.appt.cancelado{opacity:.6}
+.appt .top{display:flex;gap:12px;align-items:flex-start}
+.hora{font-size:1.2rem;font-weight:700;min-width:56px;font-variant-numeric:tabular-nums}
+.cliente{font-weight:600;font-size:1rem}
+.detalhe{color:var(--muted);font-size:.88rem;margin-top:2px}
+.badge{display:inline-block;font-size:.72rem;padding:2px 9px;border-radius:99px;background:#eee;margin-left:6px;vertical-align:middle}
+.badge.agendado{background:#f3ead9;color:var(--accent)}
+.badge.concluido{background:#e3f1e4;color:var(--ok)}
+.badge.cancelado{background:#fbe5e3;color:var(--danger)}
+.acoes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.acoes .full{grid-column:1/-1}
+.vazio{color:var(--muted);text-align:center;padding:24px 0;font-size:.92rem}
+
+.msg{font-size:.9rem;margin:12px 0 0;min-height:1.2em}
+.msg.err{color:var(--danger)}
+.msg.ok{color:var(--ok)}
+.muted{color:var(--muted);font-size:.88rem}
+
+/* Barra de navegação inferior (mobile) */
+.tabbar{position:fixed;bottom:0;left:0;right:0;z-index:6;display:grid;grid-template-columns:repeat(3,1fr);background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabbar button{background:none;border:0;border-radius:0;color:var(--muted);min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:.78rem;padding:6px 0}
+.tabbar button .ico{font-size:1.3rem;line-height:1}
+.tabbar button.on{color:var(--accent);font-weight:600}
+
+/* Tablet/desktop: layout em duas colunas, sem barra inferior */
+@media (min-width:900px){
+  body{padding-bottom:0}
+  .tabbar{display:none}
+  main{display:grid;grid-template-columns:380px 1fr;gap:20px;align-items:start;padding:20px 16px}
+  .view,.view.on{display:block}
+  .view+.view{margin-top:0}
+  #v-novo{grid-column:1;grid-row:1}
+  #v-cad{grid-column:1;grid-row:2;margin-top:20px}
+  #v-agenda{grid-column:2;grid-row:1 / span 2}
+  .slots{grid-template-columns:repeat(auto-fill,minmax(72px,1fr))}
+  header{padding:16px 24px}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Barbearia · Agenda</h1>
+  <span id="hdrData"></span>
+</header>
+
+<main>
+  <!-- Tela: Novo agendamento -->
+  <section class="view on" id="v-novo">
+    <div class="card">
+      <h2>Novo agendamento</h2>
+      <form id="formAg" autocomplete="off">
+        <label for="fBarbeiro">Barbeiro</label>
+        <select id="fBarbeiro"></select>
+
+        <label for="fServico">Serviço</label>
+        <select id="fServico"></select>
+
+        <label for="fData">Data</label>
+        <input type="date" id="fData">
+
+        <label>Horário</label>
+        <div id="slots" class="slots"></div>
+
+        <label for="fCliente">Cliente</label>
+        <input id="fCliente" maxlength="80" placeholder="Nome do cliente" required>
+
+        <label for="fTelefone">Telefone</label>
+        <input id="fTelefone" type="tel" placeholder="(11) 99999-9999" inputmode="tel">
+
+        <label for="fObs">Observações</label>
+        <textarea id="fObs" rows="2" placeholder="Ex.: degradê, cliente novo..."></textarea>
+
+        <p class="msg" id="msgAg" aria-live="polite"></p>
+        <button type="submit" class="btn-block">Confirmar agendamento</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Tela: Agenda do dia -->
+  <section class="view" id="v-agenda">
+    <div class="stats" id="stats"></div>
+    <div class="card">
+      <div class="dia-cab">
+        <h2 style="margin:0">Agenda</h2>
+        <button class="ghost sm" id="hojeBtn" type="button">Hoje</button>
+      </div>
+      <div class="daynav" style="margin-bottom:12px">
+        <button class="ghost" id="prevDia" type="button" aria-label="Dia anterior">‹</button>
+        <input type="date" id="agendaData" aria-label="Data da agenda">
+        <button class="ghost" id="nextDia" type="button" aria-label="Próximo dia">›</button>
+      </div>
+      <div id="lista"></div>
+    </div>
+  </section>
+
+  <!-- Tela: Cadastros -->
+  <section class="view" id="v-cad">
+    <div class="card" id="cadastros">
+      <h2>Barbeiros</h2>
+      <form id="formBarb" class="row">
+        <input id="nBarb" placeholder="Nome do barbeiro" required>
+        <button class="ghost" type="submit">Adicionar</button>
+      </form>
+      <div id="listaBarb" style="margin-top:6px"></div>
+
+      <h2 style="margin-top:24px">Serviços</h2>
+      <form id="formServ">
+        <input id="nServ" placeholder="Nome do serviço" required style="margin-bottom:8px">
+        <div class="form-linha">
+          <input id="dServ" type="number" min="5" step="5" placeholder="Minutos" inputmode="numeric" required>
+          <input id="pServ" type="number" min="0" step="0.5" placeholder="Preço R$" inputmode="decimal" required>
+          <button class="ghost" type="submit">+</button>
+        </div>
+      </form>
+      <div id="listaServ" style="margin-top:6px"></div>
+    </div>
+  </section>
+</main>
+
+<nav class="tabbar" id="tabbar">
+  <button type="button" data-tab="agenda"><span class="ico">📅</span>Agenda</button>
+  <button type="button" data-tab="novo" class="on"><span class="ico">➕</span>Agendar</button>
+  <button type="button" data-tab="cad"><span class="ico">⚙️</span>Cadastros</button>
+</nav>
+
+<script>
+const KEY = 'barbearia.v1';
+const ABERTURA = 9 * 60;    // 09:00
+const FECHAMENTO = 19 * 60; // 19:00
+const PASSO = 30;           // intervalo entre horários de início (min)
+const ROTULO = { agendado: 'agendado', concluido: 'concluído', cancelado: 'cancelado' };
+
+const $ = id => document.getElementById(id);
+const brl = v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+const toHHMM = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+const isoDe = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+const hojeISO = () => isoDe(new Date());
+const addDias = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return isoDe(d); };
+const agoraMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+const nomeDe = (lista, id) => { const x = lista.find(i => i.id === id); return x ? x.nome : '(removido)'; };
+const dataBR = iso => iso.split('-').reverse().join('/');
+
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && Array.isArray(s.barbeiros) && Array.isArray(s.servicos) && Array.isArray(s.agendamentos)) return s;
+  } catch (e) { /* dados corrompidos: começa do zero */ }
+  return {
+    barbeiros: [{ id: uid(), nome: 'Carlos' }, { id: uid(), nome: 'Rafael' }],
+    servicos: [
+      { id: uid(), nome: 'Corte', duracao: 30, preco: 40 },
+      { id: uid(), nome: 'Barba', duracao: 20, preco: 25 },
+      { id: uid(), nome: 'Corte + Barba', duracao: 50, preco: 60 },
+      { id: uid(), nome: 'Sobrancelha', duracao: 10, preco: 15 }
+    ],
+    agendamentos: []
+  };
+}
+let state = load();
+let selHora = null;
+
+function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+
+// Sobreposição de horário para o mesmo barbeiro no mesmo dia
+function ocupado(data, barbeiroId, ini, fim, ignorarId) {
+  return state.agendamentos.some(a =>
+    a.id !== ignorarId && a.status !== 'cancelado' &&
+    a.data === data && a.barbeiroId === barbeiroId &&
+    ini < a.fim && a.ini < fim);
+}
+
+// ---------- Navegação (mobile) ----------
+function showTab(nome) {
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + nome));
+  document.querySelectorAll('#tabbar button').forEach(b => b.classList.toggle('on', b.dataset.tab === nome));
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+document.querySelectorAll('#tabbar button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+// ---------- Renderização ----------
+function renderSelects() {
+  const preencher = (id, lista, vazio) => {
+    const el = $(id);
+    const v = el.value;
+    el.innerHTML = lista.length
+      ? lista.map(i => `<option value="${i.id}">${esc(i.nome)}</option>`).join('')
+      : `<option value="">${vazio}</option>`;
+    if (lista.some(i => i.id === v)) el.value = v;
+  };
+  preencher('fBarbeiro', state.barbeiros, 'Cadastre um barbeiro');
+  preencher('fServico', state.servicos.map(s => ({ ...s, nome: `${s.nome} (${s.duracao} min · ${brl(s.preco)})` })), 'Cadastre um serviço');
+}
+
+function gerarSlots() {
+  const barbeiroId = $('fBarbeiro').value;
+  const servicoId = $('fServico').value;
+  const data = $('fData').value;
+  const box = $('slots');
+  selHora = null;
+  box.innerHTML = '';
+
+  if (!barbeiroId || !servicoId || !data) {
+    box.innerHTML = '<p class="muted" style="grid-column:1/-1;margin:0">Escolha barbeiro, serviço e data.</p>';
+    return;
+  }
+  if (data < hojeISO()) {
+    box.innerHTML = '<p class="muted" style="grid-column:1/-1;margin:0">Essa data já passou.</p>';
+    return;
+  }
+  const sv = state.servicos.find(s => s.id === servicoId);
+  if (!sv) return;
+
+  const ehHoje = data === hojeISO();
+  const agora = agoraMin();
+  let temAlgum = false;
+
+  for (let t = ABERTURA; t + sv.duracao <= FECHAMENTO; t += PASSO) {
+    temAlgum = true;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'slot';
+    b.textContent = toHHMM(t);
+    const passou = ehHoje && t <= agora;
+    const cheio = ocupado(data, barbeiroId, t, t + sv.duracao);
+    if (passou || cheio) {
+      b.disabled = true;
+      b.title = passou ? 'Horário já passou' : 'Ocupado';
+    }
+    b.onclick = () => {
+      selHora = t;
+      box.querySelectorAll('.slot').forEach(x => x.classList.remove('sel'));
+      b.classList.add('sel');
+    };
+    box.appendChild(b);
+  }
+  if (!temAlgum) box.innerHTML = '<p class="muted" style="grid-column:1/-1;margin:0">Serviço longo demais para o expediente.</p>';
+}
+
+function renderAgenda() {
+  const data = $('agendaData').value || hojeISO();
+  const lista = state.agendamentos.filter(a => a.data === data).sort((a, b) => a.ini - b.ini);
+  const ativos = lista.filter(a => a.status !== 'cancelado');
+  const fat = ativos.reduce((s, a) => s + Number(a.preco), 0);
+
+  $('stats').innerHTML = `
+    <div class="stat"><b>${ativos.length}</b><span>ativos</span></div>
+    <div class="stat"><b>${ativos.filter(a => a.status === 'concluido').length}</b><span>concluídos</span></div>
+    <div class="stat"><b>${brl(fat)}</b><span>previsto</span></div>`;
+
+  if (!lista.length) {
+    $('lista').innerHTML = '<p class="vazio">Nenhum agendamento nesta data.</p>';
+    return;
+  }
+  $('lista').innerHTML = lista.map(a => `
+    <article class="appt ${a.status}">
+      <div class="top">
+        <div class="hora">${toHHMM(a.ini)}</div>
+        <div style="flex:1;min-width:0">
+          <div class="cliente">${esc(a.cliente)}<span class="badge ${a.status}">${ROTULO[a.status]}</span></div>
+          <div class="detalhe">${esc(nomeDe(state.servicos, a.servicoId))} · ${esc(nomeDe(state.barbeiros, a.barbeiroId))} · ${brl(a.preco)}</div>
+          ${a.telefone ? `<div class="detalhe">📞 ${esc(a.telefone)}</div>` : ''}
+          ${a.obs ? `<div class="detalhe">📝 ${esc(a.obs)}</div>` : ''}
+        </div>
+      </div>
+      <div class="acoes">
+        ${a.status === 'agendado' ? `
+          <button class="sm" data-act="concluido" data-id="${a.id}">✔ Concluir</button>
+          <button class="sm ghost" data-act="cancelado" data-id="${a.id}">Cancelar</button>` : ''}
+        <button class="sm danger ${a.status === 'agendado' ? '' : 'full'}" data-act="excluir" data-id="${a.id}">Excluir</button>
+      </div>
+    </article>`).join('');
+}
+
+function renderCadastros() {
+  const linha = (nome, extra, col, id) => `
+    <div class="item">
+      <div><div>${esc(nome)}</div>${extra ? `<div class="muted">${extra}</div>` : ''}</div>
+      <button class="sm danger" data-del="${col}" data-id="${id}">Remover</button>
+    </div>`;
+  $('listaBarb').innerHTML = state.barbeiros.map(b => linha(b.nome, '', 'barbeiros', b.id)).join('')
+    || '<p class="muted">Nenhum barbeiro cadastrado.</p>';
+  $('listaServ').innerHTML = state.servicos.map(s => linha(s.nome, `${s.duracao} min · ${brl(s.preco)}`, 'servicos', s.id)).join('')
+    || '<p class="muted">Nenhum serviço cadastrado.</p>';
+}
+
+function renderAll() {
+  renderSelects();
+  gerarSlots();
+  renderAgenda();
+  renderCadastros();
+}
+
+// ---------- Eventos ----------
+$('formAg').addEventListener('submit', e => {
+  e.preventDefault();
+  const msg = $('msgAg');
+  const erro = m => { msg.className = 'msg err'; msg.textContent = m; };
+
+  const barbeiroId = $('fBarbeiro').value;
+  const servicoId = $('fServico').value;
+  const data = $('fData').value;
+  const cliente = $('fCliente').value.trim();
+  const telefone = $('fTelefone').value.trim();
+  const obs = $('fObs').value.trim();
+
+  if (!barbeiroId || !servicoId) return erro('Cadastre ao menos um barbeiro e um serviço.');
+  if (!data) return erro('Informe a data.');
+  if (data < hojeISO()) return erro('Não é possível agendar em data passada.');
+  if (selHora === null) return erro('Toque em um horário livre.');
+  if (data === hojeISO() && selHora <= agoraMin()) return erro('Esse horário já passou.');
+  if (!cliente) return erro('Informe o nome do cliente.');
+
+  const sv = state.servicos.find(s => s.id === servicoId);
+  const ini = selHora, fim = ini + sv.duracao;
+  if (ocupado(data, barbeiroId, ini, fim)) {
+    gerarSlots();
+    return erro('Esse horário acabou de ser ocupado. Escolha outro.');
+  }
+
+  state.agendamentos.push({
+    id: uid(), data, ini, fim, barbeiroId,
+    servicoId, preco: Number(sv.preco),
+    cliente, telefone, obs, status: 'agendado'
+  });
+  save();
+
+  msg.className = 'msg ok';
+  msg.textContent = `✔ Agendado: ${cliente} às ${toHHMM(ini)} em ${dataBR(data)}.`;
+  $('fCliente').value = '';
+  $('fTelefone').value = '';
+  $('fObs').value = '';
+  $('agendaData').value = data;
+  renderAll();
+});
+
+$('lista').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  const a = state.agendamentos.find(x => x.id === b.dataset.id);
+  if (!a) return;
+  if (b.dataset.act === 'excluir') {
+    if (!confirm('Excluir este agendamento?')) return;
+    state.agendamentos = state.agendamentos.filter(x => x.id !== a.id);
+  } else {
+    a.status = b.dataset.act;
+  }
+  save();
+  renderAll();
+});
+
+$('cadastros').addEventListener('click', e => {
+  const b = e.target.closest('button[data-del]');
+  if (!b) return;
+  const col = b.dataset.del, id = b.dataset.id;
+  const emUso = state.agendamentos.some(a =>
+    a.status === 'agendado' && (col === 'barbeiros' ? a.barbeiroId : a.servicoId) === id);
+  if (emUso) return alert('Há agendamentos ativos usando este item. Conclua ou cancele-os antes de remover.');
+  if (!confirm('Remover este cadastro?')) return;
+  state[col] = state[col].filter(x => x.id !== id);
+  save();
+  renderAll();
+});
+
+$('formBarb').addEventListener('submit', e => {
+  e.preventDefault();
+  const nome = $('nBarb').value.trim();
+  if (!nome) return;
+  state.barbeiros.push({ id: uid(), nome });
+  $('nBarb').value = '';
+  save();
+  renderAll();
+});
+
+$('formServ').addEventListener('submit', e => {
+  e.preventDefault();
+  const nome = $('nServ').value.trim();
+  const duracao = parseInt($('dServ').value, 10);
+  const preco = parseFloat($('pServ').value);
+  if (!nome || !(duracao > 0) || !(preco >= 0)) return alert('Preencha nome, duração e preço válidos.');
+  state.servicos.push({ id: uid(), nome, duracao, preco });
+  ['nServ', 'dServ', 'pServ'].forEach(i => $(i).value = '');
+  save();
+  renderAll();
+});
+
+// Navegação de dias na agenda
+$('prevDia').addEventListener('click', () => { $('agendaData').value = addDias($('agendaData').value, -1); renderAgenda(); });
+$('nextDia').addEventListener('click', () => { $('agendaData').value = addDias($('agendaData').value, 1); renderAgenda(); });
+$('hojeBtn').addEventListener('click', () => { $('agendaData').value = hojeISO(); renderAgenda(); });
+$('agendaData').addEventListener('change', renderAgenda);
+
+['fBarbeiro', 'fServico', 'fData'].forEach(id => $(id).addEventListener('change', gerarSlots));
+
+// ---------- Início ----------
+$('fData').value = hojeISO();
+$('fData').min = hojeISO();
+$('agendaData').value = hojeISO();
+$('hdrData').textContent = new Date().toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' });
+renderAll();
+</script>
+</body>
+</html>
