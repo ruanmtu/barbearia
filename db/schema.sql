@@ -47,3 +47,12 @@ INSERT INTO servicos (nome, duracao_min, preco) VALUES
   ('Barba', 20, 25.00),
   ('Corte + Barba', 50, 60.00),
   ('Sobrancelha', 10, 15.00);
+
+-- Login do barbeiro (área administrativa).
+-- Se você já rodou o schema anterior, rode SOMENTE este bloco.
+CREATE TABLE IF NOT EXISTS usuarios (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  usuario     VARCHAR(40)  NOT NULL UNIQUE,
+  senha_hash  VARCHAR(255) NOT NULL,
+  criado_em   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
